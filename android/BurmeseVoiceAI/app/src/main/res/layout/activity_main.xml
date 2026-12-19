@@ -82,7 +82,7 @@
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="6dp"
-                    android:text="ခလုတ်ကိုနှိပ်ပြီး အမိန့်ပြောပါ။ အမြဲတမ်း နောက်ကွယ်မှာ နားထောင်မနေပါ။"
+                    android:text="စကားပြောခလုတ်ကို တစ်ချက်နှိပ်ပါ။ ပထမဆုံးအကြိမ် Microphone ခွင့်ပြုပြီးနောက် ချက်ချင်းနားထောင်ပါမယ်။"
                     android:textColor="@color/secondary_text"
                     android:textSize="13sp"
                     android:lineSpacingExtra="2dp" />
@@ -94,7 +94,7 @@
                     android:layout_marginTop="20dp"
                     android:insetTop="0dp"
                     android:insetBottom="0dp"
-                    android:text="နှိပ်ပြီး ပြောပါ"
+                    android:text="အသံနဲ့ စတင်ပြောရန်"
                     android:textAllCaps="false"
                     android:textColor="@color/on_primary"
                     android:textSize="17sp"
@@ -274,7 +274,7 @@
                 <TextView
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:text="လိုအပ်သော ဆက်တင်များ"
+                    android:text="တန်းသုံးနိုင်ပါပြီ — Settings မလိုပါ"
                     android:textColor="@color/on_surface"
                     android:textSize="16sp"
                     android:textStyle="bold" />
@@ -283,7 +283,7 @@
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="5dp"
-                    android:text="Setup ခလုတ်တစ်ချက်နှိပ်ပြီး Microphone/Camera ခွင့်ပြုချက်တောင်းကာ Accessibility ဆက်တင်ကို တိုက်ရိုက်ဖွင့်နိုင်ပါတယ်။ Android က ခွင့်ပြုချက်နဲ့ switch ကို ကိုယ်တိုင်အတည်ပြုခိုင်းပါမယ်။"
+                    android:text="အပေါ်က အသံခလုတ်ကို တစ်ချက်နှိပ်ပါ။ ပထမဆုံးအကြိမ် Microphone ခွင့်ပြုပြီးတာနဲ့ ချက်ချင်းနားထောင်ပါမယ်။ Gemini key မထည့်လည်း အခြေခံအမိန့်တွေ သုံးနိုင်ပါတယ်။ ဓာတ်မီး၊ Home/Back ကို သုံးချင်မှ သီးခြားခွင့်ပြုချက်လိုပါတယ်။"
                     android:textColor="@color/secondary_text"
                     android:textSize="13sp"
                     android:lineSpacingExtra="3dp" />
@@ -293,7 +293,7 @@
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="10dp"
-                    android:text="Microphone နဲ့ Camera ခွင့်ပြုချက်ကို စစ်ဆေးနေသည်…"
+                    android:text="Microphone နဲ့ ဓာတ်မီးခွင့်ပြုချက်ကို စစ်ဆေးနေသည်…"
                     android:textColor="@color/secondary_text"
                     android:textSize="12sp" />
 
@@ -302,22 +302,9 @@
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="5dp"
-                    android:text="Home / Back အတွက် Accessibility ဖွင့်နိုင်သည်။"
+                    android:text="Accessibility မဖွင့်လည်း အခြေခံအမိန့်များ သုံးနိုင်သည်။"
                     android:textColor="@color/secondary_text"
                     android:textSize="12sp" />
-
-                <com.google.android.material.button.MaterialButton
-                    android:id="@+id/btnSetupSettings"
-                    android:layout_width="match_parent"
-                    android:layout_height="50dp"
-                    android:layout_marginTop="12dp"
-                    android:insetTop="0dp"
-                    android:insetBottom="0dp"
-                    android:text="လိုအပ်တဲ့ Settings ဖွင့်ရန်"
-                    android:textAllCaps="false"
-                    android:textColor="@color/on_primary"
-                    app:backgroundTint="@color/primary"
-                    app:cornerRadius="14dp" />
 
                 <com.google.android.material.button.MaterialButton
                     android:id="@+id/btnAccessibility"
@@ -327,7 +314,7 @@
                     android:layout_marginTop="8dp"
                     android:insetTop="0dp"
                     android:insetBottom="0dp"
-                    android:text="Accessibility ဆက်တင်ကို တိုက်ရိုက်ဖွင့်ရန်"
+                    android:text="Home / Back သုံးချင်မှ Accessibility ဖွင့်ရန်"
                     android:textAllCaps="false"
                     android:textColor="@color/on_surface"
                     app:cornerRadius="14dp"
@@ -341,7 +328,7 @@
                     android:layout_marginTop="8dp"
                     android:insetTop="0dp"
                     android:insetBottom="0dp"
-                    android:text="ဒီ app ရဲ့ permission ဆက်တင်ဖွင့်ရန်"
+                    android:text="Permission ပြဿနာရှိမှ App ဆက်တင်ဖွင့်ရန်"
                     android:textAllCaps="false"
                     android:textColor="@color/on_surface"
                     app:cornerRadius="14dp"
@@ -351,7 +338,7 @@
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="10dp"
-                    android:text="Accessibility ကို Home/Back အတွက်သာ သုံးပါတယ်။ Camera ခွင့်ပြုချက်ကို ဓာတ်မီးအတွက်သာ သုံးပြီး ဓာတ်ပုံမရိုက်ပါ။ Android လုံခြုံရေးကြောင့် app က ခွင့်ပြုချက်များကို သင့်အစား အလိုအလျောက် ဖွင့်မပေးနိုင်ပါ။"
+                    android:text="Home / Back မသုံးလျှင် Accessibility ဖွင့်ရန်မလိုပါ။ ဓာတ်မီးအမိန့်ပေးမှ Camera ခွင့်တောင်းပါမယ်။ Android လုံခြုံရေးကြောင့် Microphone ခွင့်ပြုချက်ကို ပထမဆုံးအကြိမ် ကိုယ်တိုင်အတည်ပြုရပါမယ်။"
                     android:textColor="@color/secondary_text"
                     android:textSize="12sp"
                     android:lineSpacingExtra="3dp" />

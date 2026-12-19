@@ -64,22 +64,6 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
         }
     }
 
-    private val setupPermissionLauncher = registerForActivityResult(
-        ActivityResultContracts.RequestMultiplePermissions(),
-    ) { permissions ->
-        refreshPermissionStatus()
-        val denied = permissions.filterValues { !it }.keys
-        if (denied.isEmpty()) {
-            setStatus("ခွင့်ပြုချက်ရပါပြီ", "Accessibility ဆက်တင်ကို တိုက်ရိုက်ဖွင့်နေပါတယ်။")
-        } else {
-            setStatus(
-                "ခွင့်ပြုချက်အချို့ မရသေးပါ",
-                "နောက်မှ ဒီ app ရဲ့ ဆက်တင်ထဲမှာ ပြောင်းနိုင်ပါတယ်။ Accessibility ဆက်တင်ကို ဖွင့်နေပါတယ်။",
-            )
-        }
-        openAccessibilitySettings()
-    }
-
     private val speechLauncher = registerForActivityResult(
         ActivityResultContracts.StartActivityForResult(),
     ) { result ->
@@ -109,7 +93,6 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
 
         findViewById<MaterialButton>(R.id.btnSaveKey).setOnClickListener { saveApiKey() }
         findViewById<MaterialButton>(R.id.btnClearKey).setOnClickListener { confirmClearApiKey() }
-        findViewById<MaterialButton>(R.id.btnSetupSettings).setOnClickListener { startSettingsSetup() }
         findViewById<MaterialButton>(R.id.btnAccessibility).setOnClickListener { openAccessibilitySettings() }
         findViewById<MaterialButton>(R.id.btnAppSettings).setOnClickListener { openAppSettings() }
         btnSpeak.setOnClickListener { startVoiceInput() }
@@ -234,7 +217,7 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
             runOnUiThread {
                 isProcessing = false
                 btnSpeak.isEnabled = true
-                btnSpeak.text = "နှိပ်ပြီး ပြောပါ"
+                btnSpeak.text = "အသံနဲ့ စတင်ပြောရန်"
                 if (isFinishing || isDestroyed) return@runOnUiThread
                 outcome.errorMessage?.let { errorMessage ->
                     setStatus("AI ချိတ်ဆက်မှု အဆင်မပြေပါ", errorMessage)
@@ -476,36 +459,6 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
         }
     }
 
-    private fun startSettingsSetup() {
-        val requiredPermissions = listOf(
-            Manifest.permission.RECORD_AUDIO,
-            Manifest.permission.CAMERA,
-        )
-        val missingPermissions = requiredPermissions.filter { permission ->
-            ContextCompat.checkSelfPermission(this, permission) != PackageManager.PERMISSION_GRANTED
-        }
-
-        if (missingPermissions.isNotEmpty()) {
-            setStatus(
-                "Android ခွင့်ပြုချက် တောင်းနေပါတယ်",
-                "Microphone နဲ့ ဓာတ်မီးအတွက် Camera ခွင့်ပြုချက်ကို Android မှာ အတည်ပြုပါ။",
-            )
-            setupPermissionLauncher.launch(missingPermissions.toTypedArray())
-            return
-        }
-
-        refreshPermissionStatus()
-        if (isAccessibilityServiceEnabled()) {
-            setStatus("လိုအပ်သောဆက်တင်များ အဆင်သင့်ပါပြီ", "App ကို အသုံးပြုနိုင်ပါပြီ။")
-        } else {
-            setStatus(
-                "Accessibility ကို ဖွင့်ရန်လိုနေပါသည်",
-                "Android လုံခြုံရေးကြောင့် နောက်ဆုံး switch ကို သင်ကိုယ်တိုင် ဖွင့်ပေးရပါမယ်။",
-            )
-            openAccessibilitySettings()
-        }
-    }
-
     private fun openAppSettings() {
         val intent = Intent(
             Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
@@ -533,7 +486,7 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
         ) == PackageManager.PERMISSION_GRANTED
         val microphoneText = if (microphoneGranted) "ဖွင့်ထား" else "မဖွင့်ရသေး"
         val cameraText = if (cameraGranted) "ဖွင့်ထား" else "မဖွင့်ရသေး"
-        txtPermissionStatus.text = "Microphone: $microphoneText · Camera/ဓာတ်မီး: $cameraText"
+        txtPermissionStatus.text = "Microphone: $microphoneText · Camera (ဓာတ်မီးသုံးမှ): $cameraText"
     }
 
     private fun isAccessibilityServiceEnabled(): Boolean {
@@ -549,7 +502,7 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
         txtAccessibilityStatus.text = if (isAccessibilityServiceEnabled()) {
             "ဖွင့်ထားသည် — Home / Back အတွက်သာ အသုံးပြုသည်။"
         } else {
-            "မဖွင့်ရသေးပါ — Home / Back အမိန့်အတွက်သာ လိုအပ်သည်။"
+            "မဖွင့်ရသေးပါ — Home / Back ကို မသုံးလျှင် မလိုအပ်ပါ။"
         }
     }
 
