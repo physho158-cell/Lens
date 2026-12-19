@@ -12,7 +12,10 @@ import android.net.Uri
 import android.os.Bundle
 import android.provider.AlarmClock
 import android.provider.Settings
+import android.speech.RecognitionListener
+import android.speech.RecognitionService
 import android.speech.RecognizerIntent
+import android.speech.SpeechRecognizer
 import android.speech.tts.TextToSpeech
 import android.telephony.PhoneNumberUtils
 import android.widget.TextView
@@ -39,6 +42,8 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
     private lateinit var edtApiKey: TextInputEditText
     private lateinit var btnSpeak: MaterialButton
     private var tts: TextToSpeech? = null
+    private var speechRecognizer: SpeechRecognizer? = null
+    private var speechProviderPackage: String? = null
     private var isProcessing = false
     private var pendingTorchState: Boolean? = null
     private val commandExecutor = Executors.newSingleThreadExecutor()
@@ -61,19 +66,6 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
             toggleFlashlightNow(requestedState)
         } else if (!granted) {
             setStatus("Camera ခွင့်ပြုချက် မရပါ", "ဓာတ်မီးကို ဖွင့်ရန် Camera ခွင့်ပြုချက်ကို ခွင့်ပြုပါ။ ဓာတ်ပုံ မရိုက်ပါ။")
-        }
-    }
-
-    private val speechLauncher = registerForActivityResult(
-        ActivityResultContracts.StartActivityForResult(),
-    ) { result ->
-        if (result.resultCode == RESULT_OK) {
-            val recognized = result.data
-                ?.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS)
-                ?.firstOrNull()
-                ?.trim()
-                .orEmpty()
-            if (recognized.isNotBlank()) handleSpokenCommand(recognized)
         }
     }
 
@@ -120,6 +112,9 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
 
     override fun onDestroy() {
         commandExecutor.shutdownNow()
+        speechRecognizer?.cancel()
+        speechRecognizer?.destroy()
+        speechRecognizer = null
         tts?.stop()
         tts?.shutdown()
         super.onDestroy()
@@ -165,16 +160,172 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
     }
 
     private fun launchSpeechRecognition() {
+        if (!SpeechRecognizer.isRecognitionAvailable(this)) {
+            setStatus("အသံမှတ်မိစနစ် မတွေ့ပါ", "ဖုန်းထဲမှာ Google သို့မဟုတ် အခြား speech engine တစ်ခု အသုံးပြုနိုင်ကြောင်း စစ်ပါ။")
+            showSpeechProviderSettingsDialog(null)
+            return
+        }
+
+        val recognizer = createPreferredSpeechRecognizer()
+        if (recognizer == null) {
+            setStatus("အသံမှတ်မိစနစ် မဖွင့်နိုင်ပါ", "Speech engine ကို ဖုန်း Settings ထဲမှာ စစ်ဆေးပါ။")
+            showSpeechProviderSettingsDialog(null)
+            return
+        }
+
+        speechRecognizer = recognizer
+        btnSpeak.isEnabled = false
+        btnSpeak.text = "နားထောင်နေသည်…"
+        recognizer.setRecognitionListener(object : RecognitionListener {
+            override fun onReadyForSpeech(params: Bundle?) {
+                setStatus("နားထောင်နေပါတယ်", "မြန်မာလို အမိန့်ပြောပါ။")
+            }
+
+            override fun onBeginningOfSpeech() {
+                setStatus("နားထောင်နေပါတယ်", "စကားပြောပြီးသွားရင် အလိုအလျောက် စစ်ဆေးပါမယ်။")
+            }
+
+            override fun onRmsChanged(rmsdB: Float) = Unit
+            override fun onBufferReceived(buffer: ByteArray?) = Unit
+
+            override fun onEndOfSpeech() {
+                setStatus("အသံကို စစ်ဆေးနေပါတယ်", "ခဏစောင့်ပါ။")
+            }
+
+            override fun onError(error: Int) {
+                if (isFinishing || isDestroyed) return
+                val failedProvider = speechProviderPackage
+                releaseSpeechRecognizer()
+                btnSpeak.isEnabled = true
+                btnSpeak.text = "အသံနဲ့ စတင်ပြောရန်"
+                setStatus("အသံ engine အဆင်မပြေပါ", speechErrorMessage(error))
+                if (error != SpeechRecognizer.ERROR_NO_MATCH &&
+                    error != SpeechRecognizer.ERROR_SPEECH_TIMEOUT &&
+                    error != SpeechRecognizer.ERROR_RECOGNIZER_BUSY &&
+                    error != SpeechRecognizer.ERROR_TOO_MANY_REQUESTS
+                ) {
+                    showSpeechProviderSettingsDialog(failedProvider)
+                }
+            }
+
+            override fun onResults(results: Bundle?) {
+                if (isFinishing || isDestroyed) return
+                val transcript = results
+                    ?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)
+                    ?.firstOrNull()
+                    ?.trim()
+                    .orEmpty()
+                releaseSpeechRecognizer()
+                btnSpeak.isEnabled = true
+                btnSpeak.text = "အသံနဲ့ စတင်ပြောရန်"
+                if (transcript.isBlank()) {
+                    setStatus("အသံကို မမှတ်မိလိုက်ပါ", "အသံခလုတ်ကို ထပ်နှိပ်ပြီး ပြောပါ။")
+                } else {
+                    handleSpokenCommand(transcript)
+                }
+            }
+
+            override fun onPartialResults(partialResults: Bundle?) = Unit
+            override fun onEvent(eventType: Int, params: Bundle?) = Unit
+        })
+
         val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
             putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
             putExtra(RecognizerIntent.EXTRA_LANGUAGE, "my-MM")
             putExtra(RecognizerIntent.EXTRA_LANGUAGE_PREFERENCE, "my-MM")
-            putExtra(RecognizerIntent.EXTRA_PROMPT, "ဘာလုပ်ပေးရမလဲ မြန်မာလို ပြောပါ")
             putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 1)
         }
-        runCatching { speechLauncher.launch(intent) }
+        runCatching { recognizer.startListening(intent) }
             .onFailure {
-                setStatus("အသံမှတ်မိစနစ် မရပါ", "ဒီဖုန်းမှာ speech recognition service တစ်ခုကို ဖွင့်ထားကြောင်း စစ်ပါ။")
+                val failedProvider = speechProviderPackage
+                releaseSpeechRecognizer()
+                btnSpeak.isEnabled = true
+                btnSpeak.text = "အသံနဲ့ စတင်ပြောရန်"
+                setStatus("အသံမှတ်မိစနစ် မစတင်နိုင်ပါ", "အသံ engine ခွင့်ပြုချက်နဲ့ အင်တာနက်ချိတ်ဆက်မှုကို စစ်ပါ။")
+                showSpeechProviderSettingsDialog(failedProvider)
+            }
+    }
+
+    private fun createPreferredSpeechRecognizer(): SpeechRecognizer? {
+        val recognitionIntent = Intent(RecognitionService.SERVICE_INTERFACE)
+        val services = runCatching {
+            packageManager.queryIntentServices(recognitionIntent, 0)
+        }.getOrDefault(emptyList())
+        val googleService = services.firstOrNull {
+            it.serviceInfo.packageName == GOOGLE_SPEECH_PACKAGE
+        }?.serviceInfo
+
+        if (googleService != null) {
+            val component = ComponentName(googleService.packageName, googleService.name)
+            val googleRecognizer = runCatching {
+                SpeechRecognizer.createSpeechRecognizer(this, component)
+            }.getOrNull()
+            if (googleRecognizer != null) {
+                speechProviderPackage = googleService.packageName
+                return googleRecognizer
+            }
+        }
+
+        speechProviderPackage = null
+        return runCatching { SpeechRecognizer.createSpeechRecognizer(this) }.getOrNull()
+    }
+
+    private fun releaseSpeechRecognizer() {
+        val recognizer = speechRecognizer
+        speechRecognizer = null
+        recognizer?.destroy()
+    }
+
+    private fun speechErrorMessage(error: Int): String = when (error) {
+        SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS ->
+            "App ရဲ့ Microphone ခွင့်ပြုချက်ရှိပေမယ့် voice engine က အသံကို အသုံးပြုခွင့်မရပါ။ Engine ဆက်တင်ကို စစ်ပါ။"
+        SpeechRecognizer.ERROR_NETWORK, SpeechRecognizer.ERROR_NETWORK_TIMEOUT ->
+            "Speech engine ချိတ်ဆက်မှု မအောင်မြင်ပါ။ အင်တာနက်ကို စစ်ပါ၊ သို့မဟုတ် voice engine ဆက်တင်ကို ဖွင့်ပါ။"
+        SpeechRecognizer.ERROR_NO_MATCH, SpeechRecognizer.ERROR_SPEECH_TIMEOUT ->
+            "အသံကို မမှတ်မိလိုက်ပါ။ ထပ်ကြိုးစားပါ။"
+        SpeechRecognizer.ERROR_LANGUAGE_NOT_SUPPORTED, SpeechRecognizer.ERROR_LANGUAGE_UNAVAILABLE ->
+            "ဒီ voice engine မှာ မြန်မာဘာသာ မရနိုင်ပါ။ မြန်မာဘာသာကို ပံ့ပိုးတဲ့ engine ကို ရွေးပါ။"
+        else -> "Speech service က error ($error) ပြန်ပို့ပါတယ်။ Voice engine ဆက်တင်ကို စစ်ပါ။"
+    }
+
+    private fun showSpeechProviderSettingsDialog(providerPackage: String?) {
+        val dialog = AlertDialog.Builder(this)
+            .setTitle("Voice engine ကို စစ်ဆေးပါ")
+            .setMessage(
+                "ဒီဖုန်းရဲ့ speech engine က Microphone ခွင့်ပြုချက်လိုနေတာ သို့မဟုတ် ဝန်ဆောင်မှုမရတာ ဖြစ်နိုင်ပါတယ်။ Google speech service ရှိရင် အဲဒါကို ဦးစားပေးသုံးပြီး၊ မရရင် ဖုန်းရဲ့ ရွေးထားတဲ့ engine ကို သုံးပါတယ်။",
+            )
+            .setNegativeButton("နောက်မှ", null)
+
+        if (!providerPackage.isNullOrBlank()) {
+            dialog.setPositiveButton("Engine app ခွင့်ပြုချက်များ") { _, _ ->
+                openSpeechProviderSettings(providerPackage)
+            }
+            dialog.setNeutralButton("Voice engine ပြောင်းရန်") { _, _ ->
+                openVoiceInputSettings()
+            }
+        } else {
+            dialog.setPositiveButton("Voice engine ဆက်တင်ဖွင့်ရန်") { _, _ ->
+                openVoiceInputSettings()
+            }
+        }
+        dialog.show()
+    }
+
+    private fun openSpeechProviderSettings(providerPackage: String) {
+        val intent = Intent(
+            Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+            Uri.fromParts("package", providerPackage, null),
+        )
+        runCatching { startActivity(intent) }
+            .onFailure {
+                setStatus("Voice engine ဆက်တင် မဖွင့်နိုင်ပါ", "Android Settings ထဲက app permission ကို စစ်ပါ။")
+            }
+    }
+
+    private fun openVoiceInputSettings() {
+        runCatching { startActivity(Intent(Settings.ACTION_VOICE_INPUT_SETTINGS)) }
+            .onFailure {
+                setStatus("Voice engine ဆက်တင် မဖွင့်နိုင်ပါ", "ဖုန်း Settings ထဲက Voice input ကို ကိုယ်တိုင်ရွေးပါ။")
             }
     }
 
@@ -539,6 +690,10 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
 
     private fun containsAny(value: String, words: List<String>): Boolean =
         words.any { value.contains(it, ignoreCase = true) }
+
+    private companion object {
+        const val GOOGLE_SPEECH_PACKAGE = "com.google.android.googlequicksearchbox"
+    }
 
     private data class CommandOutcome(
         val command: AiCommand,
