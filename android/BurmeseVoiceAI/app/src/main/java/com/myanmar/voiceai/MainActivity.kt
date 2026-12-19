@@ -57,6 +57,28 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
         }
     }
 
+    private val googleSpeechActivityLauncher = registerForActivityResult(
+        ActivityResultContracts.StartActivityForResult(),
+    ) { result ->
+        if (isFinishing || isDestroyed) return@registerForActivityResult
+        val transcript = if (result.resultCode == RESULT_OK) {
+            result.data
+                ?.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS)
+                ?.firstOrNull()
+                ?.trim()
+                .orEmpty()
+        } else {
+            ""
+        }
+        btnSpeak.isEnabled = true
+        btnSpeak.text = "အသံနဲ့ စတင်ပြောရန်"
+        if (transcript.isNotBlank()) {
+            handleSpokenCommand(transcript)
+        } else {
+            setStatus("အသံကို မရရှိပါ", "ခွင့်ပြုချက်တောင်းလာလျှင် Allow လုပ်ပြီး မြန်မာလို ပြောပါ။")
+        }
+    }
+
     private val cameraPermissionLauncher = registerForActivityResult(
         ActivityResultContracts.RequestPermission(),
     ) { granted ->
@@ -161,13 +183,15 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
 
     private fun launchSpeechRecognition() {
         if (!SpeechRecognizer.isRecognitionAvailable(this)) {
-            setStatus("အသံမှတ်မိစနစ် မတွေ့ပါ", "ဖုန်းထဲမှာ Google သို့မဟုတ် အခြား speech engine တစ်ခု အသုံးပြုနိုင်ကြောင်း စစ်ပါ။")
+            if (launchGoogleSpeechActivity()) return
+            setStatus("အသံမှတ်မိစနစ် မတွေ့ပါ", "ဖုန်းထဲမှာ အသုံးပြုနိုင်တဲ့ speech engine မရှိပါ။")
             showSpeechProviderSettingsDialog(null)
             return
         }
 
         val recognizer = createPreferredSpeechRecognizer()
         if (recognizer == null) {
+            if (launchGoogleSpeechActivity()) return
             setStatus("အသံမှတ်မိစနစ် မဖွင့်နိုင်ပါ", "Speech engine ကို ဖုန်း Settings ထဲမှာ စစ်ဆေးပါ။")
             showSpeechProviderSettingsDialog(null)
             return
@@ -198,14 +222,14 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
                 releaseSpeechRecognizer()
                 btnSpeak.isEnabled = true
                 btnSpeak.text = "အသံနဲ့ စတင်ပြောရန်"
+                val transientRecognitionError = error == SpeechRecognizer.ERROR_NO_MATCH ||
+                    error == SpeechRecognizer.ERROR_SPEECH_TIMEOUT ||
+                    error == SpeechRecognizer.ERROR_RECOGNIZER_BUSY ||
+                    error == SpeechRecognizer.ERROR_TOO_MANY_REQUESTS
+                if (!transientRecognitionError && launchGoogleSpeechActivity()) return
+
                 setStatus("အသံ engine အဆင်မပြေပါ", speechErrorMessage(error))
-                if (error != SpeechRecognizer.ERROR_NO_MATCH &&
-                    error != SpeechRecognizer.ERROR_SPEECH_TIMEOUT &&
-                    error != SpeechRecognizer.ERROR_RECOGNIZER_BUSY &&
-                    error != SpeechRecognizer.ERROR_TOO_MANY_REQUESTS
-                ) {
-                    showSpeechProviderSettingsDialog(failedProvider)
-                }
+                if (!transientRecognitionError) showSpeechProviderSettingsDialog(failedProvider)
             }
 
             override fun onResults(results: Bundle?) {
@@ -241,8 +265,10 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
                 releaseSpeechRecognizer()
                 btnSpeak.isEnabled = true
                 btnSpeak.text = "အသံနဲ့ စတင်ပြောရန်"
-                setStatus("အသံမှတ်မိစနစ် မစတင်နိုင်ပါ", "အသံ engine ခွင့်ပြုချက်နဲ့ အင်တာနက်ချိတ်ဆက်မှုကို စစ်ပါ။")
-                showSpeechProviderSettingsDialog(failedProvider)
+                if (!launchGoogleSpeechActivity()) {
+                    setStatus("အသံမှတ်မိစနစ် မစတင်နိုင်ပါ", "အသံ engine ခွင့်ပြုချက်နဲ့ အင်တာနက်ချိတ်ဆက်မှုကို စစ်ပါ။")
+                    showSpeechProviderSettingsDialog(failedProvider)
+                }
             }
     }
 
@@ -268,6 +294,30 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
 
         speechProviderPackage = null
         return runCatching { SpeechRecognizer.createSpeechRecognizer(this) }.getOrNull()
+    }
+
+    private fun launchGoogleSpeechActivity(): Boolean {
+        val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
+            setPackage(GOOGLE_SPEECH_PACKAGE)
+            putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
+            putExtra(RecognizerIntent.EXTRA_LANGUAGE, "my-MM")
+            putExtra(RecognizerIntent.EXTRA_LANGUAGE_PREFERENCE, "my-MM")
+            putExtra(RecognizerIntent.EXTRA_PROMPT, "ဘာလုပ်ပေးရမလဲ မြန်မာလို ပြောပါ")
+            putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 1)
+        }
+        val activityAvailable = runCatching {
+            packageManager.resolveActivity(intent, PackageManager.MATCH_DEFAULT_ONLY) != null
+        }.getOrDefault(false)
+        if (!activityAvailable) return false
+
+        val launched = runCatching {
+            googleSpeechActivityLauncher.launch(intent)
+            true
+        }.getOrDefault(false)
+        if (launched) {
+            setStatus("Google voice input ကို ဖွင့်နေပါတယ်", "ခွင့်ပြုချက်တောင်းလာလျှင် Allow လုပ်ပြီး မြန်မာလို ပြောပါ။")
+        }
+        return launched
     }
 
     private fun releaseSpeechRecognizer() {
