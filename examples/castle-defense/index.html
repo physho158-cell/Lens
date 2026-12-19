@@ -1,0 +1,125 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<title>Castle Arrow Defense</title>
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<div id="app">
+  <canvas id="game" width="420" height="740"></canvas>
+
+  <!-- Battle HUD -->
+  <div id="hud" class="hidden">
+    <div class="hud-top">
+      <div class="hud-left">
+        <div id="hudStage" class="hud-pill"></div>
+        <div id="hudWave" class="hud-pill"></div>
+      </div>
+      <div class="hud-right">
+        <div class="hud-pill gold"><span class="ico">&#x1FA99;</span><span id="hudGold">0</span></div>
+        <div class="hud-pill"><span class="ico star">&#9733;</span><span id="hudScore">0</span></div>
+        <button id="btnPause" class="hud-btn" title="Pause">II</button>
+      </div>
+    </div>
+    <div class="hud-castle">
+      <div class="castle-bar"><div id="castleFill"></div><span id="castleText"></span></div>
+    </div>
+    <div class="hud-bottom">
+      <div class="tools">
+        <button class="tool" id="toolSlow">
+          <span class="t-ico">&#10052;</span>
+          <span class="t-count" id="countSlow">0</span>
+          <span class="t-key">1</span>
+        </button>
+        <button class="tool" id="toolBlast">
+          <span class="t-ico">&#x1F4A5;</span>
+          <span class="t-count" id="countBlast">0</span>
+          <span class="t-key">2</span>
+        </button>
+        <button class="tool" id="toolRainbow">
+          <span class="t-ico">&#127752;</span>
+          <span class="t-count" id="countRainbow">0</span>
+          <span class="t-key">3</span>
+        </button>
+      </div>
+      <button id="btnReinf" class="reinf">
+        <span class="r-fill" id="reinfFill"></span>
+        <span class="r-label" id="reinfLabel"></span>
+      </button>
+    </div>
+    <div id="banner" class="banner hidden"></div>
+    <div id="targetHint" class="target-hint hidden"></div>
+  </div>
+
+  <!-- Main menu -->
+  <div id="menu" class="screen">
+    <button id="btnMute" class="mute-btn" title="Sound">&#x1F50A;</button>
+    <h1 class="title" data-i18n="title"></h1>
+    <p class="subtitle" data-i18n="subtitle"></p>
+    <div class="menu-buttons">
+      <button class="btn primary big" id="btnStory" data-i18n="story"></button>
+      <button class="btn primary big" id="btnEndless" data-i18n="endless"></button>
+    </div>
+    <div class="lang-row">
+      <span class="lang-label" data-i18n="language"></span>
+      <button class="btn tiny lang" data-lang="en">EN</button>
+      <button class="btn tiny lang" data-lang="zh">&#x4E2D;&#x6587;</button>
+      <button class="btn tiny lang" data-lang="my">&#x1019;&#x103C;&#x1014;&#x103A;&#x1019;&#x102C;</button>
+    </div>
+    <div class="best-row" id="bestRow"></div>
+    <p class="howto" data-i18n="howto"></p>
+  </div>
+
+  <!-- Stage select -->
+  <div id="stageSelect" class="screen hidden">
+    <h2 class="screen-title" data-i18n="story"></h2>
+    <div class="stage-grid" id="stageGrid"></div>
+    <button class="btn" id="btnStageBack" data-i18n="back"></button>
+  </div>
+
+  <!-- Shop / prepare -->
+  <div id="shop" class="screen hidden">
+    <h2 class="screen-title" data-i18n="shop"></h2>
+    <div class="shop-gold"><span class="ico">&#x1FA99;</span><span id="shopGold">0</span></div>
+    <div class="shop-section" data-i18n="upgrades"></div>
+    <div class="shop-list" id="shopList"></div>
+    <div class="shop-section" data-i18n="toolsTitle"></div>
+    <div class="shop-tools" id="shopTools"></div>
+    <div class="row">
+      <button class="btn" id="btnShopBack" data-i18n="back"></button>
+      <button class="btn primary" id="btnStartStage" data-i18n="start"></button>
+    </div>
+  </div>
+
+  <!-- Pause -->
+  <div id="pauseMenu" class="screen overlay hidden">
+    <h2 class="screen-title" data-i18n="paused"></h2>
+    <button class="btn primary big" id="btnResume" data-i18n="resume"></button>
+    <button class="btn big" id="btnRestart" data-i18n="restart"></button>
+    <div class="lang-row">
+      <span class="lang-label" data-i18n="language"></span>
+      <button class="btn tiny lang" data-lang="en">EN</button>
+      <button class="btn tiny lang" data-lang="zh">&#x4E2D;&#x6587;</button>
+      <button class="btn tiny lang" data-lang="my">&#x1019;&#x103C;&#x1014;&#x103A;&#x1019;&#x102C;</button>
+    </div>
+    <button class="btn" id="btnQuit" data-i18n="menu"></button>
+  </div>
+
+  <!-- Result -->
+  <div id="result" class="screen overlay hidden">
+    <h2 class="screen-title" id="resultTitle"></h2>
+    <div class="stars" id="resultStars"></div>
+    <div class="result-stats" id="resultStats"></div>
+    <button class="btn primary big" id="btnResultNext"></button>
+    <button class="btn big" id="btnResultRetry" data-i18n="retry"></button>
+    <button class="btn" id="btnResultMenu" data-i18n="menu"></button>
+  </div>
+</div>
+
+<script src="js/i18n.js"></script>
+<script src="js/audio.js"></script>
+<script src="js/main.js"></script>
+</body>
+</html>
