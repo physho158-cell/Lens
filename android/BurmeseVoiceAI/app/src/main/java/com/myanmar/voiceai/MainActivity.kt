@@ -13,6 +13,7 @@ import android.os.Bundle
 import android.provider.AlarmClock
 import android.provider.Settings
 import android.speech.RecognitionListener
+import android.speech.RecognitionService
 import android.speech.RecognizerIntent
 import android.speech.SpeechRecognizer
 import android.speech.tts.TextToSpeech
@@ -51,31 +52,10 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
         ActivityResultContracts.RequestPermission(),
     ) { granted ->
         if (granted) {
-            launchSystemSpeechRecognition()
+            launchSpeechRecognition()
         } else {
             resetSpeechButton()
-            setStatus("Microphone ခွင့်ပြုချက် မရပါ", "Google voice input မရသည့်အခါ အစားထိုးနားထောင်ရန် Microphone ခွင့်ပြုချက် လိုပါတယ်။")
-        }
-    }
-
-    private val googleSpeechActivityLauncher = registerForActivityResult(
-        ActivityResultContracts.StartActivityForResult(),
-    ) { result ->
-        if (isFinishing || isDestroyed) return@registerForActivityResult
-        val transcript = if (result.resultCode == RESULT_OK) {
-            result.data
-                ?.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS)
-                ?.firstOrNull()
-                ?.trim()
-                .orEmpty()
-        } else {
-            ""
-        }
-        resetSpeechButton()
-        if (transcript.isNotBlank()) {
-            handleSpokenCommand(transcript)
-        } else {
-            setStatus("အသံကို မရရှိပါ", "Google voice input ကို ပိတ်လိုက်တာဖြစ်နိုင်ပါတယ်။ ထပ်သုံးရန် အသံခလုတ်ကို ထပ်နှိပ်ပါ။")
+            setStatus("Microphone ခွင့်ပြုချက် မရပါ", "အသံအမိန့်နားထောင်ရန် Microphone ခွင့်ပြုချက် လိုပါတယ်။")
         }
     }
 
@@ -174,37 +154,30 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
     }
 
     private fun startVoiceInput() {
-        btnSpeak.isEnabled = false
-        btnSpeak.text = "အသံ input ကို ဖွင့်နေသည်…"
-
-        // Use Google's user-facing speech UI first. Its own app captures the microphone, so
-        // users do not need to select a separate Android Voice input service for each phone.
-        if (launchGoogleSpeechActivity()) return
-
         if (ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) {
-            launchSystemSpeechRecognition()
+            launchSpeechRecognition()
         } else {
+            btnSpeak.isEnabled = false
             btnSpeak.text = "Microphone ခွင့်ပြုချက်ကို စောင့်နေသည်…"
             speechPermissionLauncher.launch(Manifest.permission.RECORD_AUDIO)
         }
     }
 
-    private fun launchSystemSpeechRecognition() {
-        if (!SpeechRecognizer.isRecognitionAvailable(this)) {
-            resetSpeechButton()
-            setStatus("အသံမှတ်မိစနစ် မတွေ့ပါ", "ဒီဖုန်းမှာ အသုံးပြုနိုင်တဲ့ Google voice input သို့မဟုတ် speech engine မရှိပါ။")
-            return
-        }
+    private fun launchSpeechRecognition() {
+        btnSpeak.isEnabled = false
+        btnSpeak.text = "Google voice ကို ချိတ်ဆက်နေသည်…"
 
-        val recognizer = createSystemSpeechRecognizer()
+        val recognizer = createGoogleSpeechRecognizer()
         if (recognizer == null) {
             resetSpeechButton()
-            setStatus("အသံမှတ်မိစနစ် မဖွင့်နိုင်ပါ", "အသံခလုတ်ကို ထပ်နှိပ်ပြီး ပြန်စမ်းပါ။")
+            setStatus(
+                "Google Speech Services မတွေ့ပါ",
+                "Mi AI engine ကို မခေါ်ဘဲ Google Speech Services ကို တိုက်ရိုက်သုံးရန် ကြိုးစားထားပါတယ်။ Play Store မှ Speech Services by Google ကို install/update လုပ်ပြီး ပြန်နှိပ်ပါ။",
+            )
             return
         }
 
         speechRecognizer = recognizer
-        btnSpeak.isEnabled = false
         btnSpeak.text = "နားထောင်နေသည်…"
         recognizer.setRecognitionListener(object : RecognitionListener {
             override fun onReadyForSpeech(params: Bundle?) {
@@ -226,13 +199,7 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
                 if (isFinishing || isDestroyed) return
                 releaseSpeechRecognizer()
                 resetSpeechButton()
-                val transientRecognitionError = error == SpeechRecognizer.ERROR_NO_MATCH ||
-                    error == SpeechRecognizer.ERROR_SPEECH_TIMEOUT ||
-                    error == SpeechRecognizer.ERROR_RECOGNIZER_BUSY ||
-                    error == SpeechRecognizer.ERROR_TOO_MANY_REQUESTS
-                if (!transientRecognitionError && launchGoogleSpeechActivity()) return
-
-                setStatus("အသံကို မရရှိပါ", speechErrorMessage(error))
+                setStatus("Google အသံမှတ်မိစနစ် အဆင်မပြေပါ", speechErrorMessage(error))
             }
 
             override fun onResults(results: Bundle?) {
@@ -265,44 +232,26 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
             .onFailure {
                 releaseSpeechRecognizer()
                 resetSpeechButton()
-                if (!launchGoogleSpeechActivity()) {
-                    setStatus("အသံမှတ်မိစနစ် မစတင်နိုင်ပါ", "အသံခလုတ်ကို ထပ်နှိပ်ပြီး ပြန်စမ်းပါ။")
-                }
+                setStatus("Google အသံမှတ်မိစနစ် မစတင်နိုင်ပါ", "အသံခလုတ်ကို ထပ်နှိပ်ပြီး ပြန်စမ်းပါ။")
             }
     }
 
-    private fun createSystemSpeechRecognizer(): SpeechRecognizer? =
-        runCatching { SpeechRecognizer.createSpeechRecognizer(this) }.getOrNull()
+    private fun createGoogleSpeechRecognizer(): SpeechRecognizer? {
+        val recognitionIntent = Intent(RecognitionService.SERVICE_INTERFACE)
+        val service = runCatching {
+            packageManager.queryIntentServices(recognitionIntent, 0)
+                .asSequence()
+                .mapNotNull { it.serviceInfo }
+                .firstOrNull {
+                    it.packageName == GOOGLE_SPEECH_SERVICES_PACKAGE &&
+                        !it.name.isNullOrBlank() &&
+                        it.enabled &&
+                        it.applicationInfo?.enabled != false
+                }
+        }.getOrNull() ?: return null
 
-    private fun launchGoogleSpeechActivity(): Boolean {
-        fun speechIntent(packageName: String? = null) = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
-            if (packageName != null) setPackage(packageName)
-            putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
-            putExtra(RecognizerIntent.EXTRA_LANGUAGE, "my-MM")
-            putExtra(RecognizerIntent.EXTRA_LANGUAGE_PREFERENCE, "my-MM")
-            putExtra(RecognizerIntent.EXTRA_PROMPT, "ဘာလုပ်ပေးရမလဲ မြန်မာလို ပြောပါ")
-            putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 1)
-        }
-
-        // Prefer Google's speech screen; if it is absent, try the phone's default speech screen
-        // before asking for this app's microphone permission and using SpeechRecognizer.
-        val intents = listOf(speechIntent(GOOGLE_SPEECH_PACKAGE), speechIntent())
-        for (intent in intents) {
-            val activityAvailable = runCatching {
-                packageManager.resolveActivity(intent, PackageManager.MATCH_DEFAULT_ONLY) != null
-            }.getOrDefault(false)
-            if (!activityAvailable) continue
-
-            val launched = runCatching {
-                googleSpeechActivityLauncher.launch(intent)
-                true
-            }.getOrDefault(false)
-            if (launched) {
-                setStatus("မြန်မာအသံကို နားထောင်နေပါတယ်", "အသံ input ထဲမှာ အမိန့်ပြောပါ။")
-                return true
-            }
-        }
-        return false
+        val component = ComponentName(service.packageName, service.name)
+        return runCatching { SpeechRecognizer.createSpeechRecognizer(this, component) }.getOrNull()
     }
 
     private fun resetSpeechButton() {
@@ -321,7 +270,7 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
         SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS ->
             "Microphone ခွင့်ပြုချက်မရပါ။ ခွင့်ပြုချက်တောင်းလာလျှင် Allow လုပ်ပါ။"
         SpeechRecognizer.ERROR_NETWORK, SpeechRecognizer.ERROR_NETWORK_TIMEOUT ->
-            "အင်တာနက်ချိတ်ဆက်မှုကို စစ်ဆေးပြီး ထပ်နှိပ်ပါ။"
+            "Google Speech Services သို့ မချိတ်ဆက်နိုင်ပါ။ အင်တာနက်/VPN ကို စစ်ပြီး ထပ်နှိပ်ပါ။"
         SpeechRecognizer.ERROR_NO_MATCH, SpeechRecognizer.ERROR_SPEECH_TIMEOUT ->
             "အသံမကြားရပါ။ ထပ်နှိပ်ပြီး ပိုနီးနီးကပ်ကပ် ပြောပါ။"
         SpeechRecognizer.ERROR_LANGUAGE_NOT_SUPPORTED, SpeechRecognizer.ERROR_LANGUAGE_UNAVAILABLE ->
@@ -692,7 +641,7 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
         words.any { value.contains(it, ignoreCase = true) }
 
     private companion object {
-        const val GOOGLE_SPEECH_PACKAGE = "com.google.android.googlequicksearchbox"
+        const val GOOGLE_SPEECH_SERVICES_PACKAGE = "com.google.android.tts"
     }
 
     private data class CommandOutcome(

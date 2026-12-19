@@ -248,7 +248,7 @@
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="12dp"
-                    android:text="သတိပြုရန် — မသိတဲ့အမိန့်စာသားကို Gemini သို့ပို့နိုင်ပါတယ်။ အသံမှတ်မိစေခြင်းကိုလည်း Android ရဲ့ speech service က လုပ်ဆောင်ပါတယ်။ Password, OTP, ဘဏ်အချက်အလက် မပြောပါနှင့်။"
+                    android:text="သတိပြုရန် — အသံမှတ်မိစေခြင်းကို Google Speech Services က လုပ်ဆောင်ပြီး အင်တာနက်သို့ ပို့နိုင်ပါတယ်။ မသိတဲ့အမိန့်စာသားကို Gemini သို့ပို့နိုင်ပါတယ်။ Password, OTP, ဘဏ်အချက်အလက် မပြောပါနှင့်။"
                     android:textColor="@color/warning"
                     android:textSize="12sp"
                     android:lineSpacingExtra="3dp" />
