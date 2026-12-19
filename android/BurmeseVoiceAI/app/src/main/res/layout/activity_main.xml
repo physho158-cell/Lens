@@ -274,29 +274,74 @@
                 <TextView
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:text="ဖုန်းထိန်းချုပ်ခွင့်"
+                    android:text="လိုအပ်သော ဆက်တင်များ"
                     android:textColor="@color/on_surface"
                     android:textSize="16sp"
                     android:textStyle="bold" />
+
+                <TextView
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="5dp"
+                    android:text="Setup ခလုတ်တစ်ချက်နှိပ်ပြီး Microphone/Camera ခွင့်ပြုချက်တောင်းကာ Accessibility ဆက်တင်ကို တိုက်ရိုက်ဖွင့်နိုင်ပါတယ်။ Android က ခွင့်ပြုချက်နဲ့ switch ကို ကိုယ်တိုင်အတည်ပြုခိုင်းပါမယ်။"
+                    android:textColor="@color/secondary_text"
+                    android:textSize="13sp"
+                    android:lineSpacingExtra="3dp" />
+
+                <TextView
+                    android:id="@+id/txtPermissionStatus"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="10dp"
+                    android:text="Microphone နဲ့ Camera ခွင့်ပြုချက်ကို စစ်ဆေးနေသည်…"
+                    android:textColor="@color/secondary_text"
+                    android:textSize="12sp" />
 
                 <TextView
                     android:id="@+id/txtAccessibilityStatus"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="5dp"
-                    android:text="Home / Back အမိန့်အတွက် Accessibility ဖွင့်နိုင်သည်။"
+                    android:text="Home / Back အတွက် Accessibility ဖွင့်နိုင်သည်။"
                     android:textColor="@color/secondary_text"
-                    android:textSize="13sp" />
+                    android:textSize="12sp" />
 
                 <com.google.android.material.button.MaterialButton
-                    android:id="@+id/btnAccessibility"
-                    style="?attr/materialButtonOutlinedStyle"
+                    android:id="@+id/btnSetupSettings"
                     android:layout_width="match_parent"
                     android:layout_height="50dp"
                     android:layout_marginTop="12dp"
                     android:insetTop="0dp"
                     android:insetBottom="0dp"
-                    android:text="Accessibility ဆက်တင်ဖွင့်ရန်"
+                    android:text="လိုအပ်တဲ့ Settings ဖွင့်ရန်"
+                    android:textAllCaps="false"
+                    android:textColor="@color/on_primary"
+                    app:backgroundTint="@color/primary"
+                    app:cornerRadius="14dp" />
+
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/btnAccessibility"
+                    style="?attr/materialButtonOutlinedStyle"
+                    android:layout_width="match_parent"
+                    android:layout_height="48dp"
+                    android:layout_marginTop="8dp"
+                    android:insetTop="0dp"
+                    android:insetBottom="0dp"
+                    android:text="Accessibility ဆက်တင်ကို တိုက်ရိုက်ဖွင့်ရန်"
+                    android:textAllCaps="false"
+                    android:textColor="@color/on_surface"
+                    app:cornerRadius="14dp"
+                    app:strokeColor="@color/stroke" />
+
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/btnAppSettings"
+                    style="?attr/materialButtonOutlinedStyle"
+                    android:layout_width="match_parent"
+                    android:layout_height="48dp"
+                    android:layout_marginTop="8dp"
+                    android:insetTop="0dp"
+                    android:insetBottom="0dp"
+                    android:text="ဒီ app ရဲ့ permission ဆက်တင်ဖွင့်ရန်"
                     android:textAllCaps="false"
                     android:textColor="@color/on_surface"
                     app:cornerRadius="14dp"
@@ -306,7 +351,7 @@
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="10dp"
-                    android:text="ဒီခွင့်ပြုချက်ကို Home/Back အတွက်သာ သုံးပါတယ်။ အခြား app များ၏ စာသားကို မဖတ်၊ မနှိပ်ပါ။"
+                    android:text="Accessibility ကို Home/Back အတွက်သာ သုံးပါတယ်။ Camera ခွင့်ပြုချက်ကို ဓာတ်မီးအတွက်သာ သုံးပြီး ဓာတ်ပုံမရိုက်ပါ။ Android လုံခြုံရေးကြောင့် app က ခွင့်ပြုချက်များကို သင့်အစား အလိုအလျောက် ဖွင့်မပေးနိုင်ပါ။"
                     android:textColor="@color/secondary_text"
                     android:textSize="12sp"
                     android:lineSpacingExtra="3dp" />

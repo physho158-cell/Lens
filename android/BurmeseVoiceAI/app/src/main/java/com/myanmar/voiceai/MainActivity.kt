@@ -35,6 +35,7 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
     private lateinit var txtLog: TextView
     private lateinit var txtKeyStatus: TextView
     private lateinit var txtAccessibilityStatus: TextView
+    private lateinit var txtPermissionStatus: TextView
     private lateinit var edtApiKey: TextInputEditText
     private lateinit var btnSpeak: MaterialButton
     private var tts: TextToSpeech? = null
@@ -63,6 +64,22 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
         }
     }
 
+    private val setupPermissionLauncher = registerForActivityResult(
+        ActivityResultContracts.RequestMultiplePermissions(),
+    ) { permissions ->
+        refreshPermissionStatus()
+        val denied = permissions.filterValues { !it }.keys
+        if (denied.isEmpty()) {
+            setStatus("ခွင့်ပြုချက်ရပါပြီ", "Accessibility ဆက်တင်ကို တိုက်ရိုက်ဖွင့်နေပါတယ်။")
+        } else {
+            setStatus(
+                "ခွင့်ပြုချက်အချို့ မရသေးပါ",
+                "နောက်မှ ဒီ app ရဲ့ ဆက်တင်ထဲမှာ ပြောင်းနိုင်ပါတယ်။ Accessibility ဆက်တင်ကို ဖွင့်နေပါတယ်။",
+            )
+        }
+        openAccessibilitySettings()
+    }
+
     private val speechLauncher = registerForActivityResult(
         ActivityResultContracts.StartActivityForResult(),
     ) { result ->
@@ -85,24 +102,27 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
         txtLog = findViewById(R.id.txtLog)
         txtKeyStatus = findViewById(R.id.txtKeyStatus)
         txtAccessibilityStatus = findViewById(R.id.txtAccessibilityStatus)
+        txtPermissionStatus = findViewById(R.id.txtPermissionStatus)
         edtApiKey = findViewById(R.id.edtApiKey)
         btnSpeak = findViewById(R.id.btnSpeak)
         tts = TextToSpeech(this, this)
 
         findViewById<MaterialButton>(R.id.btnSaveKey).setOnClickListener { saveApiKey() }
         findViewById<MaterialButton>(R.id.btnClearKey).setOnClickListener { confirmClearApiKey() }
-        findViewById<MaterialButton>(R.id.btnAccessibility).setOnClickListener {
-            startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
-        }
+        findViewById<MaterialButton>(R.id.btnSetupSettings).setOnClickListener { startSettingsSetup() }
+        findViewById<MaterialButton>(R.id.btnAccessibility).setOnClickListener { openAccessibilitySettings() }
+        findViewById<MaterialButton>(R.id.btnAppSettings).setOnClickListener { openAppSettings() }
         btnSpeak.setOnClickListener { startVoiceInput() }
 
         refreshKeyStatus()
         refreshAccessibilityStatus()
+        refreshPermissionStatus()
     }
 
     override fun onResume() {
         super.onResume()
         if (::txtAccessibilityStatus.isInitialized) refreshAccessibilityStatus()
+        if (::txtPermissionStatus.isInitialized) refreshPermissionStatus()
         if (::txtKeyStatus.isInitialized) refreshKeyStatus()
     }
 
@@ -456,14 +476,77 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
         }
     }
 
-    private fun refreshAccessibilityStatus() {
+    private fun startSettingsSetup() {
+        val requiredPermissions = listOf(
+            Manifest.permission.RECORD_AUDIO,
+            Manifest.permission.CAMERA,
+        )
+        val missingPermissions = requiredPermissions.filter { permission ->
+            ContextCompat.checkSelfPermission(this, permission) != PackageManager.PERMISSION_GRANTED
+        }
+
+        if (missingPermissions.isNotEmpty()) {
+            setStatus(
+                "Android ခွင့်ပြုချက် တောင်းနေပါတယ်",
+                "Microphone နဲ့ ဓာတ်မီးအတွက် Camera ခွင့်ပြုချက်ကို Android မှာ အတည်ပြုပါ။",
+            )
+            setupPermissionLauncher.launch(missingPermissions.toTypedArray())
+            return
+        }
+
+        refreshPermissionStatus()
+        if (isAccessibilityServiceEnabled()) {
+            setStatus("လိုအပ်သောဆက်တင်များ အဆင်သင့်ပါပြီ", "App ကို အသုံးပြုနိုင်ပါပြီ။")
+        } else {
+            setStatus(
+                "Accessibility ကို ဖွင့်ရန်လိုနေပါသည်",
+                "Android လုံခြုံရေးကြောင့် နောက်ဆုံး switch ကို သင်ကိုယ်တိုင် ဖွင့်ပေးရပါမယ်။",
+            )
+            openAccessibilitySettings()
+        }
+    }
+
+    private fun openAppSettings() {
+        val intent = Intent(
+            Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+            Uri.fromParts("package", packageName, null),
+        )
+        runCatching { startActivity(intent) }
+            .onFailure { setStatus("App ဆက်တင် မဖွင့်နိုင်ပါ", "ဖုန်း Settings ထဲမှာ အသံအကူ app ကို ရှာပါ။") }
+    }
+
+    private fun openAccessibilitySettings() {
+        runCatching { startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)) }
+            .onFailure {
+                setStatus("Accessibility ဆက်တင် မဖွင့်နိုင်ပါ", "ဖုန်း Settings ထဲက Accessibility ကို ကိုယ်တိုင်ဖွင့်ပါ။")
+            }
+    }
+
+    private fun refreshPermissionStatus() {
+        val microphoneGranted = ContextCompat.checkSelfPermission(
+            this,
+            Manifest.permission.RECORD_AUDIO,
+        ) == PackageManager.PERMISSION_GRANTED
+        val cameraGranted = ContextCompat.checkSelfPermission(
+            this,
+            Manifest.permission.CAMERA,
+        ) == PackageManager.PERMISSION_GRANTED
+        val microphoneText = if (microphoneGranted) "ဖွင့်ထား" else "မဖွင့်ရသေး"
+        val cameraText = if (cameraGranted) "ဖွင့်ထား" else "မဖွင့်ရသေး"
+        txtPermissionStatus.text = "Microphone: $microphoneText · Camera/ဓာတ်မီး: $cameraText"
+    }
+
+    private fun isAccessibilityServiceEnabled(): Boolean {
         val enabledServices = Settings.Secure.getString(
             contentResolver,
             Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES,
         ).orEmpty()
         val serviceComponent = ComponentName(this, VoiceAgentAccessibilityService::class.java)
-        val enabled = enabledServices.split(':').any { ComponentName.unflattenFromString(it) == serviceComponent }
-        txtAccessibilityStatus.text = if (enabled) {
+        return enabledServices.split(':').any { ComponentName.unflattenFromString(it) == serviceComponent }
+    }
+
+    private fun refreshAccessibilityStatus() {
+        txtAccessibilityStatus.text = if (isAccessibilityServiceEnabled()) {
             "ဖွင့်ထားသည် — Home / Back အတွက်သာ အသုံးပြုသည်။"
         } else {
             "မဖွင့်ရသေးပါ — Home / Back အမိန့်အတွက်သာ လိုအပ်သည်။"
