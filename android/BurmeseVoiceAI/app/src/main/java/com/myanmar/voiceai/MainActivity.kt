@@ -13,7 +13,6 @@ import android.os.Bundle
 import android.provider.AlarmClock
 import android.provider.Settings
 import android.speech.RecognitionListener
-import android.speech.RecognitionService
 import android.speech.RecognizerIntent
 import android.speech.SpeechRecognizer
 import android.speech.tts.TextToSpeech
@@ -43,7 +42,6 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
     private lateinit var btnSpeak: MaterialButton
     private var tts: TextToSpeech? = null
     private var speechRecognizer: SpeechRecognizer? = null
-    private var speechProviderPackage: String? = null
     private var isProcessing = false
     private var pendingTorchState: Boolean? = null
     private val commandExecutor = Executors.newSingleThreadExecutor()
@@ -70,12 +68,14 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
         } else {
             ""
         }
+        val cancelled = result.resultCode != RESULT_OK
         btnSpeak.isEnabled = true
         btnSpeak.text = "အသံနဲ့ စတင်ပြောရန်"
         if (transcript.isNotBlank()) {
             handleSpokenCommand(transcript)
         } else {
             setStatus("အသံကို မရရှိပါ", "ခွင့်ပြုချက်တောင်းလာလျှင် Allow လုပ်ပြီး မြန်မာလို ပြောပါ။")
+            if (cancelled) showSpeechProviderSettingsDialog()
         }
     }
 
@@ -185,15 +185,15 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
         if (!SpeechRecognizer.isRecognitionAvailable(this)) {
             if (launchGoogleSpeechActivity()) return
             setStatus("အသံမှတ်မိစနစ် မတွေ့ပါ", "ဖုန်းထဲမှာ အသုံးပြုနိုင်တဲ့ speech engine မရှိပါ။")
-            showSpeechProviderSettingsDialog(null)
+            showSpeechProviderSettingsDialog()
             return
         }
 
-        val recognizer = createPreferredSpeechRecognizer()
+        val recognizer = createSystemSpeechRecognizer()
         if (recognizer == null) {
             if (launchGoogleSpeechActivity()) return
             setStatus("အသံမှတ်မိစနစ် မဖွင့်နိုင်ပါ", "Speech engine ကို ဖုန်း Settings ထဲမှာ စစ်ဆေးပါ။")
-            showSpeechProviderSettingsDialog(null)
+            showSpeechProviderSettingsDialog()
             return
         }
 
@@ -218,7 +218,6 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
 
             override fun onError(error: Int) {
                 if (isFinishing || isDestroyed) return
-                val failedProvider = speechProviderPackage
                 releaseSpeechRecognizer()
                 btnSpeak.isEnabled = true
                 btnSpeak.text = "အသံနဲ့ စတင်ပြောရန်"
@@ -229,7 +228,7 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
                 if (!transientRecognitionError && launchGoogleSpeechActivity()) return
 
                 setStatus("အသံ engine အဆင်မပြေပါ", speechErrorMessage(error))
-                if (!transientRecognitionError) showSpeechProviderSettingsDialog(failedProvider)
+                if (!transientRecognitionError) showSpeechProviderSettingsDialog()
             }
 
             override fun onResults(results: Bundle?) {
@@ -261,40 +260,18 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
         }
         runCatching { recognizer.startListening(intent) }
             .onFailure {
-                val failedProvider = speechProviderPackage
                 releaseSpeechRecognizer()
                 btnSpeak.isEnabled = true
                 btnSpeak.text = "အသံနဲ့ စတင်ပြောရန်"
                 if (!launchGoogleSpeechActivity()) {
                     setStatus("အသံမှတ်မိစနစ် မစတင်နိုင်ပါ", "အသံ engine ခွင့်ပြုချက်နဲ့ အင်တာနက်ချိတ်ဆက်မှုကို စစ်ပါ။")
-                    showSpeechProviderSettingsDialog(failedProvider)
+                    showSpeechProviderSettingsDialog()
                 }
             }
     }
 
-    private fun createPreferredSpeechRecognizer(): SpeechRecognizer? {
-        val recognitionIntent = Intent(RecognitionService.SERVICE_INTERFACE)
-        val services = runCatching {
-            packageManager.queryIntentServices(recognitionIntent, 0)
-        }.getOrDefault(emptyList())
-        val googleService = services.firstOrNull {
-            it.serviceInfo.packageName == GOOGLE_SPEECH_PACKAGE
-        }?.serviceInfo
-
-        if (googleService != null) {
-            val component = ComponentName(googleService.packageName, googleService.name)
-            val googleRecognizer = runCatching {
-                SpeechRecognizer.createSpeechRecognizer(this, component)
-            }.getOrNull()
-            if (googleRecognizer != null) {
-                speechProviderPackage = googleService.packageName
-                return googleRecognizer
-            }
-        }
-
-        speechProviderPackage = null
-        return runCatching { SpeechRecognizer.createSpeechRecognizer(this) }.getOrNull()
-    }
+    private fun createSystemSpeechRecognizer(): SpeechRecognizer? =
+        runCatching { SpeechRecognizer.createSpeechRecognizer(this) }.getOrNull()
 
     private fun launchGoogleSpeechActivity(): Boolean {
         val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
@@ -338,38 +315,17 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
         else -> "Speech service က error ($error) ပြန်ပို့ပါတယ်။ Voice engine ဆက်တင်ကို စစ်ပါ။"
     }
 
-    private fun showSpeechProviderSettingsDialog(providerPackage: String?) {
-        val dialog = AlertDialog.Builder(this)
-            .setTitle("Voice engine ကို စစ်ဆေးပါ")
+    private fun showSpeechProviderSettingsDialog() {
+        AlertDialog.Builder(this)
+            .setTitle("Voice input ကို စစ်ဆေးပါ")
             .setMessage(
-                "ဒီဖုန်းရဲ့ speech engine က Microphone ခွင့်ပြုချက်လိုနေတာ သို့မဟုတ် ဝန်ဆောင်မှုမရတာ ဖြစ်နိုင်ပါတယ်။ Google speech service ရှိရင် အဲဒါကို ဦးစားပေးသုံးပြီး၊ မရရင် ဖုန်းရဲ့ ရွေးထားတဲ့ engine ကို သုံးပါတယ်။",
+                "Digital assistant app ကို Google ရွေးထားတာနဲ့ Voice input engine က သီးခြားပါ။ Voice input ကိုဖွင့်ပြီး Google ကိုရွေးပါ (ရှိလျှင်)၊ သို့မဟုတ် ရွေးထားတဲ့ engine ရဲ့ Microphone ခွင့်ပြုချက်ကို Allow လုပ်ပါ။ Android က engine ကို သင့်အစား မရွေးပေးနိုင်ပါ။",
             )
+            .setPositiveButton("Voice input ဆက်တင်ဖွင့်ရန်") { _, _ ->
+                openVoiceInputSettings()
+            }
             .setNegativeButton("နောက်မှ", null)
-
-        if (!providerPackage.isNullOrBlank()) {
-            dialog.setPositiveButton("Engine app ခွင့်ပြုချက်များ") { _, _ ->
-                openSpeechProviderSettings(providerPackage)
-            }
-            dialog.setNeutralButton("Voice engine ပြောင်းရန်") { _, _ ->
-                openVoiceInputSettings()
-            }
-        } else {
-            dialog.setPositiveButton("Voice engine ဆက်တင်ဖွင့်ရန်") { _, _ ->
-                openVoiceInputSettings()
-            }
-        }
-        dialog.show()
-    }
-
-    private fun openSpeechProviderSettings(providerPackage: String) {
-        val intent = Intent(
-            Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
-            Uri.fromParts("package", providerPackage, null),
-        )
-        runCatching { startActivity(intent) }
-            .onFailure {
-                setStatus("Voice engine ဆက်တင် မဖွင့်နိုင်ပါ", "Android Settings ထဲက app permission ကို စစ်ပါ။")
-            }
+            .show()
     }
 
     private fun openVoiceInputSettings() {
