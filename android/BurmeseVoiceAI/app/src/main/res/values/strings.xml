@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">အသံအကူ</string>
+    <string name="accessibility_service_name">အသံအကူ — Home / Back</string>
+    <string name="accessibility_service_desc">အသံအကူက Home နှင့် Back ခလုတ်များကိုသာ လုပ်ဆောင်ရန် Accessibility ကို အသုံးပြုပါသည်။ ဖုန်းမျက်နှာပြင်စာသားများကို မဖတ်ပါ၊ မနှိပ်ပါ၊ နောက်ကွယ်တွင် အသံကို မနားထောင်ပါ။</string>
+</resources>

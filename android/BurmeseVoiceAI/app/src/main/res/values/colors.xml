@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="background">#0B1018</color>
+    <color name="surface">#141D29</color>
+    <color name="surface_raised">#1B2735</color>
+    <color name="stroke">#293849</color>
+    <color name="primary">#74E0BA</color>
+    <color name="on_primary">#062019</color>
+    <color name="on_surface">#F2F6FA</color>
+    <color name="secondary_text">#A5B3C1</color>
+    <color name="warning">#F3C56F</color>
+    <color name="danger">#FF929C</color>
+</resources>
